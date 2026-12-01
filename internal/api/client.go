@@ -160,7 +160,11 @@ func (c *Client) Do(ctx context.Context, method, path string, payload any, retry
 			if resp.StatusCode >= 500 && !retry && method != "GET" {
 				code = "outcome_unknown"
 			}
-			return nil, resp.StatusCode, &Error{Code: code, Message: fmt.Sprintf("APIがHTTP %dを返しました", resp.StatusCode), Status: resp.StatusCode}
+			message := fmt.Sprintf("APIがHTTP %dを返しました", resp.StatusCode)
+			if resp.StatusCode == http.StatusGone && (code == "batch_expired" || code == "file_expired") {
+				message = "受取期限が過ぎました。送り主に再共有を依頼してください"
+			}
+			return nil, resp.StatusCode, &Error{Code: code, Message: message, Status: resp.StatusCode}
 		}
 		if decodeErr != nil || data == nil {
 			code := "invalid_response"

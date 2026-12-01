@@ -160,6 +160,8 @@ file-okiba group delete GROUP_ID --force --yes
 
 エラー形式は`{"error":{"code":"...","message":"...","status":400,"details":{...}}}`。`status`と`details`は省略されることがあります。再開に必要な権限値はローカル状態に保存します。
 
+受取期限切れは `batch_expired` または `file_expired`（HTTP 410）で判別できます。ストレージとの接続失敗は `download_network_error`、ストレージからのHTTPエラーは `download_failed`、転送中の中断は `download_interrupted` です。
+
 ## エージェント用スキル
 
 使い方・再開・秘密情報の扱いをまとめた[スキル](skills/file-okiba/SKILL.md)を同梱しています。CLIをPATHへ導入したうえで、スキルのフォルダーをコピーしてください。サービスのソースやNode.jsは不要です。

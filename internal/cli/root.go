@@ -251,7 +251,7 @@ func ExitCode(err error) int {
 		if e.Code == "outcome_unknown" {
 			return 5
 		}
-		if e.Code == "network_error" || e.Code == "part_upload_failed" || e.Code == "download_interrupted" {
+		if e.Code == "network_error" || e.Code == "download_network_error" || e.Code == "part_upload_failed" || e.Code == "download_interrupted" {
 			return 4
 		}
 		if e.Details != nil {

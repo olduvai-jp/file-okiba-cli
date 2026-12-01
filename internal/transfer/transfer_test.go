@@ -369,3 +369,32 @@ func TestListBatchesTraversesPages(t *testing.T) {
 		t.Fatal(items, e, calls)
 	}
 }
+
+func TestDownloadDistinguishesExpiredBatchAndSelectedFile(t *testing.T) {
+	for _, code := range []string{"batch_expired", "file_expired", "file_not_found"} {
+		t.Run(code, func(t *testing.T) {
+			status := http.StatusGone
+			if code == "file_not_found" {
+				status = http.StatusNotFound
+			}
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/files") && code != "batch_expired" {
+					fmt.Fprint(w, `{"items":[],"nextCursor":null}`)
+					return
+				}
+				w.WriteHeader(status)
+				fmt.Fprintf(w, `{"error":{"code":%q}}`, code)
+			}))
+			defer s.Close()
+			c, _ := api.New(s.URL, "")
+			target, _ := api.ParseTarget(s.URL + "/g/shared/b/batch")
+			_, err := Download(context.Background(), c, target, DownloadOptions{
+				Output: t.TempDir(), FileTokens: []string{"selected"},
+			})
+			ae, ok := err.(*api.Error)
+			if !ok || ae.Code != code || ae.Status != status {
+				t.Fatalf("download error = %#v, want %s (%d)", err, code, status)
+			}
+		})
+	}
+}

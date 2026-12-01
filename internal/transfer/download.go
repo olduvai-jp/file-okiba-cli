@@ -106,9 +106,16 @@ func Links(ctx context.Context, c *api.Client, t api.Target, tokens []string) ([
 			delete(selected, f.FileToken)
 		}
 	}
-	if len(selected) > 0 {
-		return nil, api.Err("file_not_found", "指定ファイルがバッチにありません")
+	for _, token := range tokens {
+		if selected[token] {
+			chosen = append(chosen, token)
+			delete(selected, token)
+		}
 	}
+	return issueDownloadLinks(ctx, c, t, chosen)
+}
+
+func issueDownloadLinks(ctx context.Context, c *api.Client, t api.Target, chosen []string) ([]RemoteFile, error) {
 	files := []RemoteFile{}
 	for start := 0; start < len(chosen); start += 32 {
 		chunk := chosen[start:min(start+32, len(chosen))]
@@ -200,8 +207,13 @@ func Download(ctx context.Context, c *api.Client, t api.Target, o DownloadOption
 	for _, f := range listed {
 		delete(selected, f.FileToken)
 	}
-	if len(selected) > 0 {
-		return result, api.Err("file_not_found", "指定ファイルがバッチにありません")
+	for _, token := range o.FileTokens {
+		if selected[token] {
+			if _, e := issueDownloadLinks(ctx, c, t, []string{token}); e != nil {
+				return result, e
+			}
+			return result, api.Err("file_list_changed", "ファイル一覧が変わりました。同じコマンドでもう一度お試しください")
+		}
 	}
 	for _, meta := range listed {
 		if len(o.FileTokens) > 0 {
@@ -215,7 +227,7 @@ func Download(ctx context.Context, c *api.Client, t api.Target, o DownloadOption
 				continue
 			}
 		}
-		links, e := Links(ctx, c, t, []string{meta.FileToken})
+		links, e := issueDownloadLinks(ctx, c, t, []string{meta.FileToken})
 		if e != nil {
 			return result, e
 		}
@@ -327,7 +339,7 @@ func downloadFile(ctx context.Context, c *api.Client, f RemoteFile, root, name, 
 					}
 					continue
 				}
-				return res, false, api.Err("network_error", "ダウンロード通信に失敗しました")
+				return res, false, api.Err("download_network_error", "ストレージとの通信に失敗しました")
 			}
 			if api.Retryable(response.StatusCode) && attempt < 2 {
 				response.Body.Close()
